@@ -4,7 +4,13 @@ import { addDays, format, isToday, isTomorrow, startOfDay } from "date-fns";
 import { ListChecks, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { AddTaskForm } from "@/components/quest/AddTaskForm";
 import { AlarmOverlay } from "@/components/quest/AlarmOverlay";
 import { ProgressHud } from "@/components/quest/ProgressHud";
@@ -24,7 +30,8 @@ export const Route = createFileRoute("/")({
       { title: "Questlog — Level up your to-do list" },
       {
         name: "description",
-        content: "Queue your tasks, earn XP by intensity, rank up through 30 tiers and get alarms on timers.",
+        content:
+          "Queue your tasks, earn XP by intensity, rank up through 30 tiers and get alarms on timers.",
       },
       { property: "og:title", content: "Questlog — Level up your to-do list" },
       {
@@ -57,11 +64,20 @@ function dayLabel(key: string) {
 function Index() {
   const auth = useAuthUser();
   if (auth.userId === undefined) return null;
-  if (!auth.userId) return <AuthCard />;
+  if (auth.recoveryMode) return <AuthCard recoveryMode onRecovered={auth.clearRecoveryMode} />;
+  if (!auth.userId) return <AuthCard initialError={auth.authError} />;
   return <QuestApp userId={auth.userId} email={auth.email} onSignOut={auth.signOut} />;
 }
 
-function QuestApp({ userId, email, onSignOut }: { userId: string; email: string | null; onSignOut: () => void }) {
+function QuestApp({
+  userId,
+  email,
+  onSignOut,
+}: {
+  userId: string;
+  email: string | null;
+  onSignOut: () => void;
+}) {
   const store = useQuestStore(userId);
   const now = useNow(1000);
   const [rankUp, setRankUp] = useState<Rank | null>(null);
@@ -166,7 +182,9 @@ function QuestApp({ userId, email, onSignOut }: { userId: string; email: string 
         <div className="flex items-center gap-2">
           <div className="hidden items-center gap-1.5 rounded-full bg-card py-1 pl-1 pr-3 sm:flex">
             <RankBadge rank={currentRank} size={28} />
-            <span className={cn("text-xs font-semibold", currentRank.tier.textClass)}>{currentRank.name}</span>
+            <span className={cn("text-xs font-semibold", currentRank.tier.textClass)}>
+              {currentRank.name}
+            </span>
           </div>
           <RanksDialog xp={store.xp} />
           <Button
@@ -191,7 +209,9 @@ function QuestApp({ userId, email, onSignOut }: { userId: string; email: string 
             onClick={() => setDay("all")}
             className={cn(
               "rounded-full px-3 py-1 text-xs font-semibold transition-colors",
-              day === "all" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground",
+              day === "all"
+                ? "bg-primary text-primary-foreground"
+                : "bg-card text-muted-foreground hover:text-foreground",
             )}
           >
             All days
@@ -215,7 +235,9 @@ function QuestApp({ userId, email, onSignOut }: { userId: string; email: string 
                 )}
               >
                 <span className="text-[10px] font-medium uppercase">{format(d, "EEE")}</span>
-                <span className="font-display text-base font-bold tabular-nums">{format(d, "dd")}</span>
+                <span className="font-display text-base font-bold tabular-nums">
+                  {format(d, "dd")}
+                </span>
                 <span
                   className={cn(
                     "mt-0.5 size-1 rounded-full transition-opacity",
@@ -246,7 +268,9 @@ function QuestApp({ userId, email, onSignOut }: { userId: string; email: string 
             <div className="rounded-2xl border border-dashed border-border p-8 text-center animate-fade-up">
               <p className="font-display text-base font-semibold">Nothing in the queue</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {day === "all" ? "Create a task to start earning XP." : "No tasks planned for this day."}
+                {day === "all"
+                  ? "Create a task to start earning XP."
+                  : "No tasks planned for this day."}
               </p>
             </div>
           ) : (

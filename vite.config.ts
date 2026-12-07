@@ -6,7 +6,7 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
-process.env.NITRO_PRESET = process.env.NITRO_PRESET || "cloudflare-pages";
+process.env["NITRO_PRESET"] = process.env["NITRO_PRESET"] || "cloudflare-pages";
 
 export default defineConfig({
   tanstackStart: {
@@ -15,4 +15,3 @@ export default defineConfig({
     server: { entry: "server" },
   },
 });
-

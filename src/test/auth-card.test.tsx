@@ -1,0 +1,54 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthCard } from "@/components/quest/AuthCard";
+import * as questStore from "@/lib/quest-store";
+
+vi.mock("@/lib/quest-store", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/quest-store")>("@/lib/quest-store");
+  return {
+    ...actual,
+    signIn: vi.fn(),
+    signUp: vi.fn(),
+    resetPassword: vi.fn(),
+    updatePassword: vi.fn(),
+  };
+});
+
+describe("AuthCard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("displays initial session error when provided", () => {
+    render(<AuthCard initialError="Session check timed out" />);
+    expect(screen.getByText("Session check timed out")).toBeInTheDocument();
+  });
+
+  it("supports forgot password reset request", async () => {
+    vi.mocked(questStore.resetPassword).mockResolvedValueOnce(null);
+    render(<AuthCard />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "  user@example.com  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+
+    await waitFor(() => {
+      expect(questStore.resetPassword).toHaveBeenCalledWith("user@example.com");
+      expect(screen.getByText("Password reset link sent. Check your email.")).toBeInTheDocument();
+    });
+  });
+
+  it("supports password update in recovery mode", async () => {
+    const onRecovered = vi.fn();
+    vi.mocked(questStore.updatePassword).mockResolvedValueOnce(null);
+    render(<AuthCard recoveryMode onRecovered={onRecovered} />);
+
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpass123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }));
+
+    await waitFor(() => {
+      expect(questStore.updatePassword).toHaveBeenCalledWith("newpass123");
+      expect(onRecovered).toHaveBeenCalledTimes(1);
+    });
+  });
+});

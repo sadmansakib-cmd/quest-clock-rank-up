@@ -95,6 +95,10 @@ function report(error: { message: string } | null) {
   }
 }
 
+function reportRejection(err: unknown) {
+  report({ message: err instanceof Error ? err.message : "Network error" });
+}
+
 async function loadState(): Promise<QuestState> {
   const [tasksRes, progRes] = await Promise.all([
     db().from("tasks").select("*").order("created_at"),
@@ -126,12 +130,21 @@ export function useQuestStore(userId: string | null) {
     ref.current = EMPTY;
     setState(EMPTY);
     if (!userId) return;
-    void loadState().then((loaded) => {
-      if (cancelled) return;
-      ref.current = loaded;
-      setState(loaded);
-      setReady(true);
-    });
+    void loadState()
+      .then((loaded) => {
+        if (cancelled) return;
+        ref.current = loaded;
+        setState(loaded);
+        setReady(true);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        console.error("[quest-store]", err);
+        toast.error("Couldn't load your quests", {
+          description: err instanceof Error ? err.message : "Please refresh and try again.",
+        });
+        setReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -148,7 +161,7 @@ export function useQuestStore(userId: string | null) {
       void db()
         .from("player_progress")
         .upsert({ user_id: userId, xp })
-        .then(({ error }: { error: { message: string } | null }) => report(error));
+        .then(({ error }: { error: { message: string } | null }) => report(error), reportRejection);
     },
     [userId],
   );
@@ -161,7 +174,7 @@ export function useQuestStore(userId: string | null) {
         .from("tasks")
         .update(toRow(patch))
         .eq("id", id)
-        .then(({ error }: { error: { message: string } | null }) => report(error));
+        .then(({ error }: { error: { message: string } | null }) => report(error), reportRejection);
     },
     [commit],
   );
@@ -190,7 +203,7 @@ export function useQuestStore(userId: string | null) {
       void db()
         .from("tasks")
         .insert({ id: task.id, user_id: userId, ...toRow(task), created_at: iso(now) })
-        .then(({ error }: { error: { message: string } | null }) => report(error));
+        .then(({ error }: { error: { message: string } | null }) => report(error), reportRejection);
     },
     [commit, userId],
   );
@@ -213,7 +226,7 @@ export function useQuestStore(userId: string | null) {
         .from("tasks")
         .update(toRow(patch))
         .eq("id", id)
-        .then(({ error }: { error: { message: string } | null }) => report(error));
+        .then(({ error }: { error: { message: string } | null }) => report(error), reportRejection);
       saveXp(xpAfter);
       return { done, gained: delta, xpBefore: s.xp, xpAfter };
     },
@@ -228,7 +241,7 @@ export function useQuestStore(userId: string | null) {
         .from("tasks")
         .delete()
         .eq("id", id)
-        .then(({ error }: { error: { message: string } | null }) => report(error));
+        .then(({ error }: { error: { message: string } | null }) => report(error), reportRejection);
     },
     [commit],
   );
@@ -242,7 +255,7 @@ export function useQuestStore(userId: string | null) {
       .from("tasks")
       .delete()
       .in("id", ids)
-      .then(({ error }: { error: { message: string } | null }) => report(error));
+      .then(({ error }: { error: { message: string } | null }) => report(error), reportRejection);
   }, [commit]);
 
   const startTimer = useCallback(
@@ -289,19 +302,82 @@ export function useQuestStore(userId: string | null) {
 export function useAuthUser() {
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
   const [email, setEmail] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => {
-      setUserId(data.session?.user.id ?? null);
-      setEmail(data.session?.user.email ?? null);
-    });
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+    let active = true;
+    const applySession = (session: { user: { id: string; email?: string | null } } | null) => {
       setUserId(session?.user.id ?? null);
       setEmail(session?.user.email ?? null);
-    });
-    return () => data.subscription.unsubscribe();
+    };
+
+    try {
+      void supabase.auth
+        .getSession()
+        .then(({ data, error }) => {
+          if (!active) return;
+          if (error) {
+            console.error("[quest-store] getSession failed", error);
+            setAuthError(error.message);
+          }
+          applySession(data.session);
+        })
+        .catch((err: unknown) => {
+          if (!active) return;
+          console.error("[quest-store] getSession threw", err);
+          setAuthError(err instanceof Error ? err.message : "Unable to check your session.");
+          setUserId(null);
+          setEmail(null);
+        });
+
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        if (!active) return;
+        if (event === "PASSWORD_RECOVERY") {
+          setRecoveryMode(true);
+          setAuthError(null);
+          applySession(session);
+          return;
+        }
+        if (event === "SIGNED_OUT") {
+          setRecoveryMode(false);
+        }
+        if (
+          event !== "INITIAL_SESSION" &&
+          event !== "SIGNED_IN" &&
+          event !== "SIGNED_OUT" &&
+          event !== "TOKEN_REFRESHED" &&
+          event !== "USER_UPDATED"
+        ) {
+          return;
+        }
+        setAuthError(null);
+        applySession(session);
+      });
+
+      return () => {
+        active = false;
+        data.subscription.unsubscribe();
+      };
+    } catch (err: unknown) {
+      console.error("[quest-store] auth init failed", err);
+      setAuthError(err instanceof Error ? err.message : "Unable to initialize authentication.");
+      setUserId(null);
+      setEmail(null);
+      return () => {
+        active = false;
+      };
+    }
   }, []);
-  return { userId, email, signOut: () => supabase.auth.signOut() };
+
+  return {
+    userId,
+    email,
+    authError,
+    recoveryMode,
+    clearRecoveryMode: () => setRecoveryMode(false),
+    signOut: () => supabase.auth.signOut(),
+  };
 }
 
 export async function signIn(email: string, password: string) {
@@ -317,6 +393,18 @@ export async function signUp(email: string, password: string) {
   });
   if (error) return { error: error.message, needsConfirm: false };
   return { error: null, needsConfirm: !data.session };
+}
+
+export async function resetPassword(email: string) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin,
+  });
+  return error?.message ?? null;
+}
+
+export async function updatePassword(password: string) {
+  const { error } = await supabase.auth.updateUser({ password });
+  return error?.message ?? null;
 }
 
 export function useNow(intervalMs = 1000) {

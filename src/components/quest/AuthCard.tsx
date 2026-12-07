@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,10 @@ export function AuthCard({
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(() =>
     initialError ? { text: initialError, error: true } : null,
   );
+
+  useEffect(() => {
+    if (initialError) setMsg({ text: initialError, error: true });
+  }, [initialError]);
 
   const switchMode = (next: AuthMode) => {
     setMode(next);

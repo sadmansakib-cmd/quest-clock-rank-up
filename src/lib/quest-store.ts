@@ -298,6 +298,19 @@ export function useQuestStore(userId: string | null) {
   };
 }
 
+export function parseAuthCallbackError(hash: string, search: string): string | null {
+  const read = (raw: string) => {
+    const cleaned = raw.replace(/^[?#]/, "");
+    if (!cleaned) return null;
+    const params = new URLSearchParams(cleaned);
+    const desc = params.get("error_description");
+    if (desc) return desc;
+    const code = params.get("error_code") ?? params.get("error");
+    return code ? `Authentication failed (${code})` : null;
+  };
+  return read(hash) ?? read(search);
+}
+
 /** Current signed-in user id (undefined while checking). */
 export function useAuthUser() {
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
@@ -307,6 +320,17 @@ export function useAuthUser() {
 
   useEffect(() => {
     let active = true;
+    let preserveCallbackError = false;
+    const callbackError =
+      typeof window !== "undefined"
+        ? parseAuthCallbackError(window.location.hash, window.location.search)
+        : null;
+    if (callbackError) {
+      preserveCallbackError = true;
+      setAuthError(callbackError);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+
     const applySession = (session: { user: { id: string; email?: string | null } } | null) => {
       setUserId(session?.user.id ?? null);
       setEmail(session?.user.email ?? null);
@@ -334,6 +358,7 @@ export function useAuthUser() {
       const { data } = supabase.auth.onAuthStateChange((event, session) => {
         if (!active) return;
         if (event === "PASSWORD_RECOVERY") {
+          preserveCallbackError = false;
           setRecoveryMode(true);
           setAuthError(null);
           applySession(session);
@@ -351,7 +376,10 @@ export function useAuthUser() {
         ) {
           return;
         }
-        setAuthError(null);
+        if (session || !preserveCallbackError) {
+          preserveCallbackError = false;
+          setAuthError(null);
+        }
         applySession(session);
       });
 

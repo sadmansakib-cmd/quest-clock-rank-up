@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthCard } from "@/components/quest/AuthCard";
 import * as questStore from "@/lib/quest-store";
+import { parseAuthCallbackError } from "@/lib/quest-store";
 
 vi.mock("@/lib/quest-store", async () => {
   const actual = await vi.importActual<typeof import("@/lib/quest-store")>("@/lib/quest-store");
@@ -12,6 +13,21 @@ vi.mock("@/lib/quest-store", async () => {
     resetPassword: vi.fn(),
     updatePassword: vi.fn(),
   };
+});
+
+describe("parseAuthCallbackError", () => {
+  it("extracts error_description from Supabase hash fragment", () => {
+    expect(
+      parseAuthCallbackError(
+        "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired",
+        "",
+      ),
+    ).toBe("Email link is invalid or has expired");
+  });
+
+  it("returns null when no error parameters exist", () => {
+    expect(parseAuthCallbackError("#access_token=abc&type=recovery", "")).toBeNull();
+  });
 });
 
 describe("AuthCard", () => {

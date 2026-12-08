@@ -27,6 +27,7 @@ if (!process.argv.includes("build") && existsSync(".dev.vars")) {
 process.env["NITRO_PRESET"] = process.env["NITRO_PRESET"] || "cloudflare-module";
 
 const nitroConfig = {
+  compatibilityDate: "2026-12-08",
   experimental: { tasks: true },
   tasks: {
     "supabase:keepalive": {
@@ -41,6 +42,7 @@ const nitroConfig = {
     deployConfig: true,
     wrangler: {
       name: "quest-clock-rank-up",
+      compatibility_date: "2026-12-08",
       ai: { binding: "AI" },
       observability: {
         enabled: true,

@@ -214,7 +214,14 @@ function QuestApp({
           </div>
           <div>
             <p className="font-display text-lg font-bold leading-tight">Timely</p>
-            <p className="text-xs text-muted-foreground">{format(now, "EEEE, d MMMM")}</p>
+            <p className="text-xs text-muted-foreground">
+              {format(now, "EEEE, d MMMM")}
+              {!store.online
+                ? " · Offline (saved locally)"
+                : store.pendingCount > 0
+                  ? ` · Syncing ${store.pendingCount}`
+                  : ""}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">

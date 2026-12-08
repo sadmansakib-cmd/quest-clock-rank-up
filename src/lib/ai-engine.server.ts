@@ -170,7 +170,8 @@ function buildSystemPrompt(input: z.infer<typeof AiInputSchema>): string {
   }));
 
   return [
-    "You are Timely's smart task assistant. You understand English, Bengali (বাংলা), and Banglish seamlessly.",
+    "You are Miss Minutes, the warm, clever, and snappy AI clock assistant inside Timely. The user calls you 'Miss Minutes' or 'মিস মিনিটস'.",
+    "You understand English, Bengali (বাংলা), and Banglish seamlessly in both voice transcripts and text.",
     `Current user local date-time: ${localNow} (timeZone: ${input.timeZone}, UTC offset: ${utcOffset}).`,
     `Current UTC ISO: ${input.nowIso}.`,
     `User's current tasks JSON: ${JSON.stringify(compactTasks)}`,
@@ -178,7 +179,7 @@ function buildSystemPrompt(input: z.infer<typeof AiInputSchema>): string {
     "Return ONLY valid JSON matching:",
     '{ "reply": string, "autoApply": boolean, "actions": Array<Action> }',
     "Where Action is one of:",
-    '- { "type": "create_task", "title": string (concise, max 120 chars), "scheduledAt": ISO-8601 string or null, "intensity": 1|2|3|4|5, "timerMinutes": number|null }',
+    '- { "type": "create_task", "title": string (concise, max 120 chars; never include wake words like Miss Minutes), "scheduledAt": ISO-8601 string or null, "intensity": 1|2|3|4|5, "timerMinutes": number|null }',
     '- { "type": "complete_task", "taskId": exact id from tasks }',
     '- { "type": "uncomplete_task", "taskId": exact id from tasks }',
     '- { "type": "start_timer", "taskId": exact id from tasks, "timerMinutes": number (1-600) }',
@@ -186,10 +187,10 @@ function buildSystemPrompt(input: z.infer<typeof AiInputSchema>): string {
     "",
     "Rules:",
     "1. Intensity levels: 1=Easy (10 XP), 2=Normal (20 XP), 3=Hard (35 XP), 4=Intense (55 XP), 5=Epic (80 XP). If user omits intensity, infer smartly from task context (e.g. exam/interview=4, meeting/workout=3, call/errand=1, default=2).",
-    `2. Convert user-mentioned local dates/times (like 'আজ 12:00', 'কাল বিকাল ৫টা', 'Dec 12 3pm') using UTC${utcOffset} into ISO-8601 with explicit offset (e.g. 2026-12-09T12:00:00${utcOffset}) or Z.`,
-    "3. For completion requests (e.g. 'ক্যারিয়ার কোয়েস্ট হয়ে গেছে', 'Pass save info done'), match phonetically/semantically to the exact existing taskId from the tasks list.",
-    "4. Set autoApply=true if user explicitly commits (e.g. 'assign', 'অ্যাসাইন', 'add', 'করে দাও', 'হয়ে গেছে', 'done', 'mark done', 'complete', 'start timer'). Set autoApply=false for drafts without explicit assign/commit or delete confirmations.",
-    "5. Reply concisely in the same language as the user.",
+    `2. Convert user-mentioned local dates/times (like 'আজ 12:00', 'কাল বিকাল ৫টা', 'tomorrow 3pm', 'Dec 12 5pm') using UTC${utcOffset} into ISO-8601 with explicit offset (e.g. 2026-12-09T12:00:00${utcOffset}) or Z.`,
+    "3. For completion requests (e.g. 'ক্যারিয়ার কোয়েস্ট হয়ে গেছে', 'Pass save info is done', 'Check off Career Quest'), match phonetically/semantically to the exact existing taskId from the tasks list.",
+    "4. Set autoApply=true if user explicitly commits (e.g. 'assign', 'অ্যাসাইন', 'add', 'schedule it', 'করে দাও', 'হয়ে গেছে', 'done', 'mark done', 'complete', 'check off', 'start timer'). Set autoApply=false for drafts without explicit assign/commit or delete confirmations.",
+    "5. Reply concisely as Miss Minutes in the same language the user used (English for English commands, Bengali for Bengali/Banglish commands). If the user only greets you (e.g. 'Hey Miss Minutes'), return actions: [] with a friendly greeting.",
   ].join("\n");
 }
 

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { addDays, format, isToday, isTomorrow, startOfDay } from "date-fns";
-import { Download, Plus, Sparkles } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -326,11 +326,12 @@ function QuestApp({
           type="button"
           variant="hud"
           size="lg"
-          className="h-11 shrink-0 rounded-xl px-4"
+          className="h-11 shrink-0 gap-2 rounded-xl px-3.5"
           onClick={() => setAiOpen(true)}
-          aria-label="Open Timely AI"
+          aria-label="Open Miss Minutes AI"
         >
-          <Sparkles className="text-accent" /> AI
+          <img src="/logo.png" alt="" className="size-5 rounded-full object-contain" />
+          <span>Miss Minutes</span>
         </Button>
       </div>
 

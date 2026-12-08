@@ -103,6 +103,58 @@ describe("AI local parser (Bengali, Banglish & English)", () => {
       title: "Pass Save Info",
     });
   });
+
+  it("handles English Miss Minutes commands for scheduling, completion, and greetings", () => {
+    const createRes = parseCommandLocally({
+      message: "Hey Miss Minutes, meeting with Alex on Dec 12 at 3pm hard — assign",
+      tasks: sampleTasks,
+      nowIso: "2026-12-08T04:00:00.000Z",
+      timezoneOffsetMinutes: -360,
+      timeZone: "Asia/Dhaka",
+    });
+    expect(createRes.autoApply).toBe(true);
+    expect(createRes.reply).toContain("Assigned");
+    expect(createRes.actions[0]).toMatchObject({
+      type: "create_task",
+      title: "meeting with Alex",
+      intensity: 3,
+      scheduledAt: "2026-12-12T09:00:00.000Z", // 15:00 +06:00
+    });
+
+    const doneRes = parseCommandLocally({
+      message: "Miss Minutes, Career Quest is done",
+      tasks: sampleTasks,
+      nowIso: "2026-12-08T04:00:00.000Z",
+      timezoneOffsetMinutes: -360,
+      timeZone: "Asia/Dhaka",
+    });
+    expect(doneRes.autoApply).toBe(true);
+    expect(doneRes.actions[0]).toEqual({
+      type: "complete_task",
+      taskId: "t-career",
+      title: "Career Quest",
+    });
+
+    const greetEn = parseCommandLocally({
+      message: "Hey Miss Minutes",
+      tasks: sampleTasks,
+      nowIso: "2026-12-08T04:00:00.000Z",
+      timezoneOffsetMinutes: -360,
+      timeZone: "Asia/Dhaka",
+    });
+    expect(greetEn.actions).toHaveLength(0);
+    expect(greetEn.reply).toContain("Miss Minutes");
+
+    const greetBn = parseCommandLocally({
+      message: "হ্যালো মিস মিনিটস",
+      tasks: sampleTasks,
+      nowIso: "2026-12-08T04:00:00.000Z",
+      timezoneOffsetMinutes: -360,
+      timeZone: "Asia/Dhaka",
+    });
+    expect(greetBn.actions).toHaveLength(0);
+    expect(greetBn.reply).toContain("Miss Minutes");
+  });
 });
 
 describe("AiAssistantDialog UI", () => {
@@ -148,6 +200,8 @@ describe("AiAssistantDialog UI", () => {
       />,
     );
 
+    expect(screen.getByText("Miss Minutes")).toBeInTheDocument();
+
     const textarea = screen.getByLabelText("AI prompt");
     fireEvent.change(textarea, { target: { value: "আগামীকাল ১২টায় মিটিং হার্ড" } });
     fireEvent.click(screen.getByRole("button", { name: /send/i }));
@@ -182,6 +236,8 @@ describe("AiAssistantDialog UI", () => {
         onDeleteTask={vi.fn()}
       />,
     );
+
+    expect(screen.getByText("Miss Minutes")).toBeInTheDocument();
 
     const textarea = screen.getByLabelText("AI prompt");
     fireEvent.change(textarea, { target: { value: "ক্যারিয়ার কোয়েস্ট হয়ে গেছে" } });

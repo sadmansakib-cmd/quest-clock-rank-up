@@ -8,7 +8,6 @@ import {
   MicOff,
   RotateCcw,
   Send,
-  Sparkles,
   Timer,
   Trash2,
 } from "lucide-react";
@@ -23,7 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { runAiAssistant } from "@/lib/ai-assistant.server";
-import { parseCommandLocally } from "@/lib/ai-local-parser";
+import { parseCommandLocally, stripMissMinutesWake } from "@/lib/ai-local-parser";
 import type { AiAction, AiAssistantResponse, AiProvider } from "@/lib/ai-types";
 import { INTENSITY_LEVELS } from "@/lib/game";
 import { requestNotificationPermission } from "@/lib/notifications";
@@ -80,21 +79,23 @@ interface AppliedEntry {
 }
 
 const EXAMPLES = [
+  "Hey Miss Minutes, meeting today 12pm hard — assign",
   "আজ ১২:০০ টায় মিটিং আছে, হার্ড — অ্যাসাইন করো",
-  "আগামীকাল সকাল ৯টায় পড়াশোনা",
+  "Career Quest is done",
   "ক্যারিয়ার কোয়েস্ট হয়ে গেছে",
 ];
 
 const PROVIDER_LABEL: Record<AiProvider, string> = {
-  gemini: "Gemini AI",
+  gemini: "Gemini",
   "workers-ai": "Cloudflare AI",
   openai: "OpenAI",
-  local: "Smart Local",
+  local: "Local",
 };
 
 function isSimpleConfirm(text: string): boolean {
-  return /^(অ্যাসাইন|এসাইন|অ্যাসাইন\s*করে\s*দাও|অ্যাসাইন\s*করো|assign|confirm|apply|ok|okay|হ্যাঁ|জি|ঠিক\s*আছে|করে\s*দাও)\s*[.!।]*$/i.test(
-    text.trim(),
+  const cleaned = stripMissMinutesWake(text);
+  return /^(অ্যাসাইন|এসাইন|অ্যাসাইন\s*করে\s*দাও|অ্যাসাইন\s*করো|assign|confirm|apply|ok|okay|yes|yep|sure|do\s*it|save|হ্যাঁ|জি|ঠিক\s*আছে|করে\s*দাও)\s*[.!।]*$/i.test(
+    cleaned,
   );
 }
 
@@ -303,14 +304,16 @@ export function AiAssistantDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[calc(100%-2rem)] max-h-[90dvh] max-w-md overflow-y-auto rounded-2xl border-border bg-popover">
         <DialogHeader>
-          <div className="flex items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary-text">
-              <Sparkles className="size-4" />
-            </span>
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/logo.png"
+              alt="Miss Minutes"
+              className="size-10 shrink-0 rounded-xl bg-primary/10 object-contain p-0.5 ring-1 ring-primary/30"
+            />
             <div>
-              <DialogTitle className="font-display text-lg">Timely AI</DialogTitle>
+              <DialogTitle className="font-display text-lg">Miss Minutes</DialogTitle>
               <DialogDescription className="text-xs">
-                বাংলা, Banglish বা English-এ বলুন বা লিখুন — অ্যাসাইন বা কমপ্লিট হয়ে যাবে।
+                Bangla বা English — বলুন বা লিখুন, আমি অ্যাসাইন ও কমপ্লিট সব করে দেবো।
               </DialogDescription>
             </div>
           </div>
@@ -328,7 +331,7 @@ export function AiAssistantDialog({
                   void runPrompt(input);
                 }
               }}
-              placeholder='যেমন: "আগামীকাল ১২টায় মিটিং আছে হার্ড — অ্যাসাইন করো" বা "ক্যারিয়ার কোয়েস্ট হয়ে গেছে"'
+              placeholder='যেমন: "Miss Minutes, meeting at 3pm hard — assign" বা "ক্যারিয়ার কোয়েস্ট হয়ে গেছে"'
               aria-label="AI prompt"
               className="w-full resize-none rounded-xl border border-input bg-surface px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm"
             />

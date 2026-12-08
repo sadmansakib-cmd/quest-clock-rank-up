@@ -148,6 +148,15 @@ function similarity(a: string, b: string): number {
   return Math.max(0, 1 - dist / Math.max(a.length, b.length));
 }
 
+const MISS_MINUTES_WAKE_RE =
+  /^(?:(?:hey|hi|hello|yo|ok(?:ay)?|excuse\s+me|ওহে|হ্যালো|হাই|এই|ওই)\s+)*(?:miss\s*minutes?|মিস\s*মিনিটস?)\s*[,:!।—–-]*\s*/i;
+const MISS_MINUTES_INLINE_RE =
+  /(?:hey\s+|hi\s+|hello\s+|ok(?:ay)?\s+)?(?:miss\s*minutes?|মিস\s*মিনিটস?)/gi;
+
+export function stripMissMinutesWake(input: string): string {
+  return input.replace(MISS_MINUTES_WAKE_RE, "").replace(MISS_MINUTES_INLINE_RE, " ").trim();
+}
+
 export function findBestTaskMatch(
   query: string,
   tasks: AiTaskSummary[],
@@ -155,9 +164,9 @@ export function findBestTaskMatch(
 ): AiTaskSummary | null {
   if (tasks.length === 0) return null;
 
-  const cleanedQuery = normalizeDigits(query)
+  const cleanedQuery = normalizeDigits(stripMissMinutesWake(query))
     .replace(
-      /(হয়ে\s*গেছে|হয়ে\s*গেছে|কমপ্লিট|সম্পন্ন|শেষ|করে\s*ফেলেছি|করে\s*ফেলছি|হয়নি|হয়নি|বাকি\s*আছে|ডিলিট|মুছে\s*দাও|বাদ\s*দাও|টিক\s*দাও|কাজটা|ওইটা|এইটা|mark\s*as\s*done|mark\s*done|complete[d]?|finished|done|undo|reopen|uncheck|delete|remove|task|the|this|that|please|করে\s*দাও|করো|দাও)/gi,
+      /(হয়ে\s*গেছে|হয়ে\s*গেছে|কমপ্লিট|সম্পন্ন|শেষ|করে\s*ফেলেছি|করে\s*ফেলছি|হয়নি|হয়নি|বাকি\s*আছে|ডিলিট|মুছে\s*দাও|বাদ\s*দাও|টিক\s*দাও|কাজটা|ওইটা|এইটা|mark\s*as\s*done|mark\s*done|check\s*off|tick\s*off|complete[d]?|finished|done|undo|reopen|uncheck|delete|remove|task|the|this|that|please|is|my|it|করে\s*দাও|করো|দাও)/gi,
       " ",
     )
     .replace(/(গুলোর|গুলো|টাকে|টা|টি)(?=\s|$)/g, "")
@@ -297,7 +306,7 @@ function parseDateAndTime(
     month = d.getUTCMonth();
     day = d.getUTCDate();
     hasDate = true;
-  } else if (/(আজকে|আজ\b|today)/i.test(text)) {
+  } else if (/(আজকে|আজ\b|today|tonight|this\s+(?:morning|afternoon|evening))/i.test(text)) {
     hasDate = true;
   }
 
@@ -352,8 +361,10 @@ function parseDateAndTime(
   let hour: number | null = null;
   let minute = 0;
 
-  const hasPmHint = /(pm|p\.m\.|দুপুর|বিকাল|বিকেল|সন্ধ্যা|রাত)/i.test(text);
-  const hasAmHint = /(am|a\.m\.|সকাল|ভোর)/i.test(text);
+  const hasPmHint = /(pm|p\.m\.|evening|tonight|night|afternoon|দুপুর|বিকাল|বিকেল|সন্ধ্যা|রাত)/i.test(
+    text,
+  );
+  const hasAmHint = /(am|a\.m\.|morning|সকাল|ভোর)/i.test(text);
 
   const timeColon = text.match(/\b(\d{1,2}):(\d{2})\s*(am|pm)?\b/i);
   const timeBangla = text.match(/(\d{1,2})(?::(\d{2}))?\s*(?:টার\s*সময়|টার\s*সময়|টার|টায়|টায়|টা)/);
@@ -378,6 +389,9 @@ function parseDateAndTime(
       hour = h;
       minute = minVal;
     }
+  } else if (/\bnoon\b/i.test(text)) {
+    hour = 12;
+    minute = 0;
   }
 
   if (!hasDate && hour === null) return null;
@@ -401,24 +415,38 @@ function extractTimerMinutes(rawText: string): number | null {
 }
 
 function extractCleanTitle(rawText: string): string {
-  const stripped = normalizeDigits(rawText)
+  const withoutWake = stripMissMinutesWake(rawText);
+  const stripped = normalizeDigits(withoutWake)
     .replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/g, " ")
+    .replace(/(?:\bon\s+)?\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/gi, " ")
+    .replace(
+      /(?:\bon\s+)?\b(?:\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2})\b/gi,
+      " ",
+    )
     // Match Bangla time expressions (e.g. "12:00 টায়") BEFORE bare HH:mm so "টায়" is never stranded.
     .replace(/\d{1,2}(?::\d{2})?\s*(?:টার\s*সময়|টার\s*সময়|টার|টায়|টায়|টা)/g, " ")
-    .replace(/\b\d{1,2}:\d{2}\s*(?:am|pm)?\b/gi, " ")
-    .replace(/\b\d{1,2}\s*(?:am|pm)\b/gi, " ")
+    .replace(/(?:\b(?:at|around|by)\s+)?\d{1,2}:\d{2}\s*(?:am|pm)?\b/gi, " ")
+    .replace(/(?:\b(?:at|around|by)\s+)?\d{1,2}\s*(?:am|pm)\b/gi, " ")
+    .replace(/\b(?:at\s+)?noon\b/gi, " ")
     .replace(/(?:আগামী\s*)?\d{1,2}\s*(?:তারিখ|তারিখে)/g, " ")
-    .replace(/\d{1,3}\s*(?:min(?:ute)?s?|মিনিট)\s*(?:timer|টাইমার|পর|পরে)?/gi, " ")
     .replace(
-      /(আজকে|আজ|আগামীকাল|কালকে|কাল|পরশু|সকাল|দুপুর|বিকাল|বিকেল|সন্ধ্যা|রাত|today|tomorrow|timer|remind me in)/gi,
+      /(?:\bin\s+|\bfor\s+)?\d{1,3}\s*(?:min(?:ute)?s?|মিনিট)\s*(?:timer|টাইমার|পর|পরে)?/gi,
       " ",
     )
     .replace(
-      /(ইনটেনসিটি|intensity|easy|normal|hard|intense|epic|ইজি|সহজ|নরমাল|সাধারণ|হার্ড|কঠিন|ইনটেন্স|জরুরি|এপিক)/gi,
+      /(আজকে|আজ|আগামীকাল|কালকে|কাল|পরশু|সকাল|দুপুর|বিকাল|বিকেল|সন্ধ্যা|রাত|\bday\s+after\s+tomorrow\b|\btoday\b|\btomorrow\b|\btonight\b|\bthis\s+(?:morning|afternoon|evening)\b|\btimer\b|\bremind\s+me(?:\s+(?:to|at|on|in))?\b)/gi,
       " ",
     )
     .replace(
-      /(অ্যাসাইন\s*করে\s*দাও|অ্যাসাইন\s*করো|অ্যাসাইন|এসাইন|assign\s*kore\s*dao|assign|add\s*task|create\s*task|করে\s*দাও|সেট\s*করো|দিয়ে\s*রাখলাম|দিয়ে\s*দাও|আছে|একটা|একটি|টাইম|সময়|সময়|এই\s*কয়টায়|কয়টায়|বলে\s*দিলাম|ওখানে)/gi,
+      /(ইনটেনসিটি|intensity|\beasy\b|\bnormal\b|\bhard\b|\bintense\b|\bepic\b|ইজি|সহজ|নরমাল|সাধারণ|হার্ড|কঠিন|ইনটেন্স|জরুরি|এপিক)/gi,
+      " ",
+    )
+    .replace(
+      /^(?:please\s+)?(?:schedule|set|add|create|assign|make|put)\s+(?:a\s+|an\s+|the\s+)?(?:new\s+)?(?:task\s*(?:to|for)?\s+)?/i,
+      " ",
+    )
+    .replace(
+      /(অ্যাসাইন\s*করে\s*দাও|অ্যাসাইন\s*করো|অ্যাসাইন|এসাইন|assign\s*kore\s*dao|\bassign\b|\badd\s+task\b|\bcreate\s+task\b|\bplease\b|করে\s*দাও|সেট\s*করো|দিয়ে\s*রাখলাম|দিয়ে\s*দাও|আছে|একটা|একটি|টাইম|সময়|সময়|এই\s*কয়টায়|কয়টায়|বলে\s*দিলাম|ওখানে)/gi,
       " ",
     )
     .replace(/[,।!?;:|—–]+/g, " ")
@@ -426,29 +454,56 @@ function extractCleanTitle(rawText: string): string {
     .trim();
 
   if (stripped.length >= 2) return stripped.slice(0, 120);
-  const fallback = rawText.trim().slice(0, 120);
+  const fallback = withoutWake.trim().slice(0, 120);
   return fallback || "New task";
+}
+
+function prefersBangla(raw: string): boolean {
+  return /[\u0980-\u09FF]/.test(raw);
 }
 
 export function parseCommandLocally(req: AiAssistantRequest): AiAssistantResponse {
   const raw = req.message.trim();
-  const normalized = normalizeDigits(raw).toLowerCase();
+  const isBn = prefersBangla(raw);
+  const withoutWake = stripMissMinutesWake(raw);
+  const normalized = normalizeDigits(withoutWake).toLowerCase();
+
+  if (
+    !normalized ||
+    /^(hi|hello|hey|good\s*(?:morning|afternoon|evening)|how\s+are\s+you|হ্যালো|হাই|কেমন\s*আছো?)[!?.।]*$/i.test(
+      normalized,
+    )
+  ) {
+    return {
+      reply: isBn
+        ? 'হ্যালো! আমি Miss Minutes। বাংলা বা English-এ বলুন—যেমন "আজ ১২টায় মিটিং হার্ড অ্যাসাইন করো" বা "Career Quest হয়ে গেছে"। '
+        : 'Hey there! I\'m Miss Minutes. Tell me in English or Bangla—like "Meeting tomorrow at 3pm hard, assign" or "Career Quest is done".',
+      autoApply: false,
+      provider: "local",
+      actions: [],
+    };
+  }
 
   const wantsAssign =
-    /(অ্যাসাইন|এসাইন|assign|add\s*task|create|সেট\s*কর|করে\s*দাও|দিয়ে\s*দাও|অ্যাড\s*কর)/i.test(raw);
-  const isDelete = /(ডিলিট|মুছে|বাদ\s*দাও|delete|remove)/i.test(normalized);
-  const isUncomplete = /(হয়নি|হয়নি|বাকি\s*আছে|undo|reopen|uncheck|not\s*done)/i.test(normalized);
+    /(অ্যাসাইন|এসাইন|\bassign\b|\badd\s*(?:task|it)\b|\bschedule\s*it\b|\bcreate\s*(?:task|it)\b|\bconfirm\b|\bsave\b|সেট\s*কর|করে\s*দাও|দিয়ে\s*দাও|অ্যাড\s*কর)/i.test(
+      withoutWake,
+    );
+  const isDelete = /(ডিলিট|মুছে|বাদ\s*দাও|\bdelete\b|\bremove\b)/i.test(normalized);
+  const isUncomplete =
+    /(হয়নি|হয়নি|বাকি\s*আছে|\bundo\b|\breopen\b|\buncheck\b|\bnot\s*done\b)/i.test(normalized);
   const isComplete =
     !isUncomplete &&
-    /(হয়ে\s*গেছে|হয়ে\s*গেছে|হইছে|কমপ্লিট|সম্পন্ন|শেষ\s*হয়েছে|শেষ|করে\s*ফেলেছি|করে\s*ফেলছি|টিক\s*দাও|mark\s*(?:as\s*)?done|complete[d]?|finished|\bdone\b)/i.test(
+    /(হয়ে\s*গেছে|হয়ে\s*গেছে|হইছে|কমপ্লিট|সম্পন্ন|শেষ\s*হয়েছে|শেষ|করে\s*ফেলেছি|করে\s*ফেলছি|টিক\s*দাও|\bcheck\s*off\b|\btick(?:\s*off)?\b|\bmark\s*(?:as\s*)?done\b|\bcomplete[d]?\b|\bfinished\b|\bdone\b)/i.test(
       normalized,
     );
 
   if (isDelete) {
-    const matched = findBestTaskMatch(raw, req.tasks, false);
+    const matched = findBestTaskMatch(withoutWake, req.tasks, false);
     if (matched) {
       return {
-        reply: `"${matched.title}" টাস্কটি ডিলিট করার জন্য প্রস্তুত।`,
+        reply: isBn
+          ? `"${matched.title}" টাস্কটি ডিলিট করার জন্য প্রস্তুত।`
+          : `Ready to remove "${matched.title}" — confirm below.`,
         autoApply: false,
         provider: "local",
         actions: [{ type: "delete_task", taskId: matched.id, title: matched.title }],
@@ -457,10 +512,12 @@ export function parseCommandLocally(req: AiAssistantRequest): AiAssistantRespons
   }
 
   if (isUncomplete) {
-    const matched = findBestTaskMatch(raw, req.tasks, true);
+    const matched = findBestTaskMatch(withoutWake, req.tasks, true);
     if (matched) {
       return {
-        reply: `"${matched.title}" টাস্কটি আবার অ্যাক্টিভ কিউতে ফিরিয়ে নেওয়া হয়েছে।`,
+        reply: isBn
+          ? `"${matched.title}" টাস্কটি আবার অ্যাক্টিভ কিউতে ফিরিয়ে নেওয়া হয়েছে।`
+          : `Moved "${matched.title}" back to your active queue.`,
         autoApply: true,
         provider: "local",
         actions: [{ type: "uncomplete_task", taskId: matched.id, title: matched.title }],
@@ -469,35 +526,41 @@ export function parseCommandLocally(req: AiAssistantRequest): AiAssistantRespons
   }
 
   if (isComplete) {
-    const matched = findBestTaskMatch(raw, req.tasks, false);
+    const matched = findBestTaskMatch(withoutWake, req.tasks, false);
     if (matched) {
       return {
-        reply: `দারুণ! "${matched.title}" কমপ্লিট হিসেবে টিকমার্ক করে XP যোগ করা হয়েছে।`,
+        reply: isBn
+          ? `দারুণ! "${matched.title}" কমপ্লিট হিসেবে টিকমার্ক করে XP যোগ করা হয়েছে।`
+          : `Way to go! Marked "${matched.title}" complete and added your XP.`,
         autoApply: true,
         provider: "local",
         actions: [{ type: "complete_task", taskId: matched.id, title: matched.title }],
       };
     }
     return {
-      reply: "কোন টাস্কটি শেষ হয়েছে তা স্পষ্টভাবে মেলানো যায়নি — অনুগ্রহ করে নামের অংশ লিখুন।",
+      reply: isBn
+        ? "কোন টাস্কটি শেষ হয়েছে তা স্পষ্টভাবে মেলানো যায়নি — অনুগ্রহ করে নামের অংশ লিখুন।"
+        : "I couldn't tell which task you meant—say a bit more of the task name.",
       autoApply: false,
       provider: "local",
       actions: [],
     };
   }
 
-  const timerMinutes = extractTimerMinutes(raw);
-  const scheduledAt = parseDateAndTime(raw, req.nowIso, req.timezoneOffsetMinutes);
+  const timerMinutes = extractTimerMinutes(withoutWake);
+  const scheduledAt = parseDateAndTime(withoutWake, req.nowIso, req.timezoneOffsetMinutes);
 
   if (timerMinutes && !scheduledAt && !wantsAssign) {
     const matched = findBestTaskMatch(
-      raw,
+      withoutWake,
       req.tasks.filter((t) => !t.done),
       false,
     );
     if (matched) {
       return {
-        reply: `"${matched.title}" টাস্কের জন্য ${timerMinutes} মিনিটের টাইমার চালু করা হয়েছে।`,
+        reply: isBn
+          ? `"${matched.title}" টাস্কের জন্য ${timerMinutes} মিনিটের টাইমার চালু করা হয়েছে।`
+          : `Timer started for "${matched.title}" (${timerMinutes} min)!`,
         autoApply: true,
         provider: "local",
         actions: [{ type: "start_timer", taskId: matched.id, title: matched.title, timerMinutes }],
@@ -505,8 +568,8 @@ export function parseCommandLocally(req: AiAssistantRequest): AiAssistantRespons
     }
   }
 
-  const intensity = inferSmartIntensity(raw);
-  const title = extractCleanTitle(raw);
+  const intensity = inferSmartIntensity(withoutWake);
+  const title = extractCleanTitle(withoutWake);
   const intensityLabel = INTENSITY_LEVELS.find((l) => l.level === intensity)?.label ?? "Normal";
 
   const action: AiAction = {
@@ -519,8 +582,12 @@ export function parseCommandLocally(req: AiAssistantRequest): AiAssistantRespons
 
   return {
     reply: wantsAssign
-      ? `"${title}" (${intensityLabel}) টাস্কটি আপনার তালিকায় অ্যাসাইন করা হয়েছে।`
-      : `"${title}" (${intensityLabel}) প্রিভিউ তৈরি হয়েছে — অ্যাসাইন করতে Confirm বা "অ্যাসাইন" বলুন।`,
+      ? isBn
+        ? `"${title}" (${intensityLabel}) টাস্কটি আপনার তালিকায় অ্যাসাইন করা হয়েছে।`
+        : `Got it! Assigned "${title}" (${intensityLabel}) to Timely.`
+      : isBn
+        ? `"${title}" (${intensityLabel}) প্রিভিউ তৈরি হয়েছে — অ্যাসাইন করতে Confirm বা "অ্যাসাইন" বলুন।`
+        : `Draft ready for "${title}" (${intensityLabel}) — tap Assign or say "assign".`,
     autoApply: wantsAssign,
     provider: "local",
     actions: [action],

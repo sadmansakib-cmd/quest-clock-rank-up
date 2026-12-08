@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { addDays, format, isToday, isTomorrow, startOfDay } from "date-fns";
-import { ListChecks, Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,21 +19,23 @@ import { RanksDialog } from "@/components/quest/RanksDialog";
 import { RankUpModal } from "@/components/quest/RankUpModal";
 import { TaskCard } from "@/components/quest/TaskCard";
 import { AuthCard } from "@/components/quest/AuthCard";
+import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { getRank, getRankIndex, isReminderDue, type Rank } from "@/lib/game";
+import { showNotification } from "@/lib/notifications";
 import { useAuthUser, useNow, useQuestStore, type Task } from "@/lib/quest-store";
-import { playComplete, playRankUp, startAlarm } from "@/lib/sound";
+import { playComplete, playRankUp, resumeAudio, startAlarm } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Questlog — Level up your to-do list" },
+      { title: "Timely — Level up your to-do list" },
       {
         name: "description",
         content:
           "Queue your tasks, earn XP by intensity, rank up through 30 tiers and get alarms on timers.",
       },
-      { property: "og:title", content: "Questlog — Level up your to-do list" },
+      { property: "og:title", content: "Timely — Level up your to-do list" },
       {
         property: "og:description",
         content: "A game-style to-do tracker with XP, 30 ranks, rank-up sounds and task timers.",
@@ -85,30 +87,60 @@ function QuestApp({
   const alarmTask = alarm?.task ?? null;
   const [addOpen, setAddOpen] = useState(false);
   const [day, setDay] = useState<string>("all");
+  const { canInstall, promptInstall } = usePwaInstall();
   const stopAlarmRef = useRef<(() => void) | null>(null);
+  const alarmActiveRef = useRef(false);
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  alarmActiveRef.current = Boolean(alarm);
 
-  // Fire alarms: at the task's chosen time, and when a timer finishes
-  useEffect(() => {
-    if (!store.ready || alarm) return;
-    const scheduled = store.tasks.find((t) => isReminderDue(t, now));
+  const triggerDueAlarms = useCallback((timestamp: number) => {
+    const currentStore = storeRef.current;
+    if (!currentStore.ready || alarmActiveRef.current) return;
+    const scheduled = currentStore.tasks.find((t) => isReminderDue(t, timestamp));
     const timer = scheduled
       ? undefined
-      : store.tasks.find((t) => !t.done && t.timerEndsAt && !t.alarmFired && now >= t.timerEndsAt);
+      : currentStore.tasks.find(
+          (t) => !t.done && t.timerEndsAt && !t.alarmFired && timestamp >= t.timerEndsAt,
+        );
     const due = scheduled ?? timer;
     if (!due) return;
-    if (scheduled) store.markReminderFired(due.id);
-    else store.markAlarmFired(due.id);
+    alarmActiveRef.current = true;
+    if (scheduled) currentStore.markReminderFired(due.id);
+    else currentStore.markAlarmFired(due.id);
     setAlarm({ task: due, kind: scheduled ? "scheduled" : "timer" });
     stopAlarmRef.current?.();
     stopAlarmRef.current = startAlarm();
-    if ("Notification" in window && Notification.permission === "granted") {
-      new Notification(scheduled ? "⏰ It's time" : "⏰ Time's up", { body: due.title });
-    }
-  }, [now, store, alarm]);
+    void showNotification(scheduled ? "⏰ It's time" : "⏰ Time's up", {
+      body: due.title,
+      tag: `quest-${due.id}-${scheduled ? "scheduled" : "timer"}`,
+    });
+  }, []);
+
+  // Fire alarms: at the task's chosen time, and when a timer finishes
+  useEffect(() => {
+    triggerDueAlarms(now);
+  }, [now, store.ready, store.tasks, alarm, triggerDueAlarms]);
+
+  // Catch up immediately on timers and scheduled reminders when returning from mobile background/sleep
+  useEffect(() => {
+    const onResume = () => {
+      if (document.visibilityState === "hidden") return;
+      resumeAudio();
+      triggerDueAlarms(Date.now());
+    };
+    document.addEventListener("visibilitychange", onResume);
+    window.addEventListener("focus", onResume);
+    return () => {
+      document.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("focus", onResume);
+    };
+  }, [triggerDueAlarms]);
 
   useEffect(() => () => stopAlarmRef.current?.(), []);
 
   const stopAlarm = useCallback(() => {
+    alarmActiveRef.current = false;
     stopAlarmRef.current?.();
     stopAlarmRef.current = null;
     setAlarm(null);
@@ -167,15 +199,21 @@ function QuestApp({
   let rowIndex = 0;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pb-32 pt-5 sm:px-6">
+    <div className="mx-auto max-w-2xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom,0px))] pt-[calc(1.25rem+env(safe-area-inset-top,0px))] sm:px-6">
       <header className="mb-5 flex items-center justify-between gap-4 animate-fade-up">
         <div className="flex items-center gap-3">
-          <div className="relative flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-glow">
-            <ListChecks className="size-5" />
+          <div className="relative flex size-10 items-center justify-center rounded-xl bg-card p-0.5 ring-1 ring-border shadow-panel">
+            <img
+              src="/logo.png"
+              alt="Timely"
+              width={34}
+              height={34}
+              className="size-8.5 object-contain"
+            />
             <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-background bg-success" />
           </div>
           <div>
-            <p className="font-display text-lg font-bold leading-tight">To do list</p>
+            <p className="font-display text-lg font-bold leading-tight">Timely</p>
             <p className="text-xs text-muted-foreground">{format(now, "EEEE, d MMMM")}</p>
           </div>
         </div>
@@ -186,13 +224,26 @@ function QuestApp({
               {currentRank.name}
             </span>
           </div>
+          {canInstall && (
+            <Button
+              type="button"
+              variant="hud"
+              size="sm"
+              onClick={() => void promptInstall()}
+              className="h-10 rounded-full px-3"
+              aria-label="Install app"
+            >
+              <Download className="size-4" />
+              <span className="hidden sm:inline">Install</span>
+            </Button>
+          )}
           <RanksDialog xp={store.xp} />
           <Button
             variant="ghost"
             size="sm"
             onClick={onSignOut}
             title={email ?? undefined}
-            className="h-8 rounded-lg text-xs text-muted-foreground hover:bg-card hover:text-foreground"
+            className="h-10 rounded-lg px-3 text-xs text-muted-foreground hover:bg-card hover:text-foreground"
           >
             Sign out
           </Button>
@@ -206,9 +257,10 @@ function QuestApp({
         <div className="mb-3 flex items-center justify-between">
           <p className="text-sm font-semibold">{format(now, "MMMM yyyy")}</p>
           <button
+            type="button"
             onClick={() => setDay("all")}
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-semibold transition-colors",
+              "min-h-10 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors",
               day === "all"
                 ? "bg-primary text-primary-foreground"
                 : "bg-card text-muted-foreground hover:text-foreground",
@@ -224,11 +276,12 @@ function QuestApp({
             const n = countByDay(k);
             return (
               <button
+                type="button"
                 key={k}
                 onClick={() => setDay(sel ? "all" : k)}
                 aria-pressed={sel}
                 className={cn(
-                  "relative flex flex-col items-center rounded-xl py-2 transition-all duration-200",
+                  "relative flex min-h-12 flex-col items-center justify-center rounded-xl py-2 transition-all duration-200",
                   sel
                     ? "bg-primary text-primary-foreground shadow-glow -translate-y-0.5"
                     : "bg-card text-muted-foreground hover:text-foreground",
@@ -277,7 +330,7 @@ function QuestApp({
             <div className="space-y-5">
               {groups.map((g) => (
                 <div key={g.key}>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary-text">
                     {dayLabel(g.key)}
                   </p>
                   <ul className="space-y-2">
@@ -301,7 +354,7 @@ function QuestApp({
                 variant="ghost"
                 size="sm"
                 onClick={store.clearCompleted}
-                className="h-7 rounded-lg text-xs text-muted-foreground hover:bg-card hover:text-foreground"
+                className="h-10 rounded-lg px-3 text-xs text-muted-foreground hover:bg-card hover:text-foreground"
               >
                 Clear
               </Button>
@@ -317,15 +370,16 @@ function QuestApp({
 
       {/* Floating add button */}
       <button
+        type="button"
         onClick={() => setAddOpen(true)}
         aria-label="Add task"
-        className="group fixed bottom-6 left-1/2 z-40 flex size-14 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-glow transition-transform duration-200 hover:scale-105 active:scale-95 animate-pop [animation-delay:350ms]"
+        className="group fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] left-1/2 z-40 flex size-14 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-glow transition-transform duration-200 hover:scale-105 active:scale-95 animate-pop [animation-delay:350ms]"
       >
         <Plus className="size-6 transition-transform duration-300 group-hover:rotate-90" />
       </button>
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="max-w-md rounded-2xl border-border bg-popover">
+        <DialogContent className="w-[calc(100%-2rem)] max-h-[90dvh] max-w-md overflow-y-auto rounded-2xl border-border bg-popover">
           <DialogHeader>
             <DialogTitle className="font-display text-xl">Add task</DialogTitle>
             <DialogDescription>Plan what and when — tick it later to earn XP.</DialogDescription>

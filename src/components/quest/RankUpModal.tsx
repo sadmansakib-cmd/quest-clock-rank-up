@@ -27,7 +27,7 @@ export function RankUpModal({ rank, onClose }: { rank: Rank; onClose: () => void
       role="dialog"
       aria-modal="true"
       aria-label={`Rank up: ${rank.name}`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 px-6 backdrop-blur-md animate-in fade-in duration-300"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-background/85 px-6 backdrop-blur-md animate-in fade-in duration-300"
       onClick={onClose}
     >
       <div className="flex flex-col items-center text-center" onClick={(e) => e.stopPropagation()}>
@@ -61,7 +61,7 @@ export function RankUpModal({ rank, onClose }: { rank: Rank; onClose: () => void
         <p className="mt-2 text-muted-foreground">
           Rank {rank.index + 1} of {RANK_COUNT} unlocked
         </p>
-        <Button variant="hero" size="lg" className="mt-8" onClick={onClose} autoFocus>
+        <Button variant="hero" size="lg" className="mt-8 h-11" onClick={onClose} autoFocus>
           Continue
         </Button>
       </div>

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Task } from "@/lib/quest-store";
+import { requestNotificationPermission } from "@/lib/notifications";
 import { unlockAudio } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { IntensityTag } from "./IntensityPips";
@@ -28,7 +29,15 @@ interface Props {
   onCancelTimer: (id: string) => void;
 }
 
-export function TaskCard({ task, now, index = 0, onToggle, onDelete, onStartTimer, onCancelTimer }: Props) {
+export function TaskCard({
+  task,
+  now,
+  index = 0,
+  onToggle,
+  onDelete,
+  onStartTimer,
+  onCancelTimer,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
   const overdue = !task.done && task.scheduledAt && new Date(task.scheduledAt).getTime() < now;
@@ -37,9 +46,7 @@ export function TaskCard({ task, now, index = 0, onToggle, onDelete, onStartTime
   const start = (m: number) => {
     if (!m) return;
     unlockAudio();
-    if ("Notification" in window && Notification.permission === "default") {
-      void Notification.requestPermission();
-    }
+    void requestNotificationPermission();
     onStartTimer(task.id, m);
     setOpen(false);
     setCustom("");
@@ -57,18 +64,23 @@ export function TaskCard({ task, now, index = 0, onToggle, onDelete, onStartTime
       {task.done && (
         <div aria-hidden className="animate-fill-in absolute inset-0 origin-left bg-success/10" />
       )}
-      <div className="relative flex items-center gap-3 px-3.5 py-3">
+      <div className="relative flex items-center gap-2 px-3 py-2.5">
         <button
+          type="button"
           onClick={() => onToggle(task.id)}
           aria-label={task.done ? "Mark as not done" : "Mark as done"}
-          className={cn(
-            "flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-200 active:scale-90",
-            task.done
-              ? "border-success bg-success text-background"
-              : "border-muted-foreground/60 hover:border-primary hover:bg-primary/15",
-          )}
+          className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-xl transition-transform active:scale-90"
         >
-          {task.done && <Check className="size-3.5 animate-pop" strokeWidth={3.5} />}
+          <span
+            className={cn(
+              "flex size-6 items-center justify-center rounded-full border-2 transition-all duration-200",
+              task.done
+                ? "border-success bg-success text-background"
+                : "border-muted-foreground/60 hover:border-primary hover:bg-primary/15",
+            )}
+          >
+            {task.done && <Check className="size-3.5 animate-pop" strokeWidth={3.5} />}
+          </span>
         </button>
 
         <div className="min-w-0 flex-1">
@@ -84,15 +96,16 @@ export function TaskCard({ task, now, index = 0, onToggle, onDelete, onStartTime
             <IntensityTag level={task.intensity} />
             {overdue && <span className="font-medium text-destructive">Overdue</span>}
             {running && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-primary/15 py-0.5 pl-1.5 pr-0.5 font-semibold text-primary tabular-nums">
-                <Timer className="size-3" />
+              <span className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary/15 pl-2.5 pr-0.5 font-semibold text-primary-text tabular-nums">
+                <Timer className="size-3.5" />
                 {formatCountdown(task.timerEndsAt! - now)}
                 <button
+                  type="button"
                   onClick={() => onCancelTimer(task.id)}
                   aria-label="Cancel timer"
-                  className="rounded p-0.5 hover:bg-primary/20"
+                  className="inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-primary/20 active:bg-primary/25"
                 >
-                  <X className="size-3" />
+                  <X className="size-3.5" />
                 </button>
               </span>
             )}
@@ -119,16 +132,22 @@ export function TaskCard({ task, now, index = 0, onToggle, onDelete, onStartTime
                   variant="ghost"
                   size="icon"
                   aria-label="Set timer"
-                  className="size-8 rounded-lg text-muted-foreground hover:bg-primary/15 hover:text-primary"
+                  className="size-11 rounded-xl text-muted-foreground hover:bg-primary/15 hover:text-primary-text"
                 >
-                  <Timer />
+                  <Timer className="size-4" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-56 space-y-3 rounded-xl" align="end">
                 <p className="text-xs font-semibold text-muted-foreground">Remind me in…</p>
                 <div className="grid grid-cols-3 gap-1.5">
                   {[5, 10, 15, 25, 45, 60].map((m) => (
-                    <Button key={m} variant="hud" size="sm" onClick={() => start(m)}>
+                    <Button
+                      key={m}
+                      variant="hud"
+                      size="sm"
+                      className="h-10"
+                      onClick={() => start(m)}
+                    >
                       {m}m
                     </Button>
                   ))}
@@ -147,9 +166,9 @@ export function TaskCard({ task, now, index = 0, onToggle, onDelete, onStartTime
                     value={custom}
                     onChange={(e) => setCustom(e.target.value)}
                     placeholder="min"
-                    className="h-8"
+                    className="h-10"
                   />
-                  <Button type="submit" size="sm" className="rounded-lg">
+                  <Button type="submit" size="sm" className="h-10 rounded-lg px-3.5">
                     Start
                   </Button>
                 </form>
@@ -161,9 +180,9 @@ export function TaskCard({ task, now, index = 0, onToggle, onDelete, onStartTime
             size="icon"
             onClick={() => onDelete(task.id)}
             aria-label="Delete task"
-            className="size-8 rounded-lg text-muted-foreground opacity-70 hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100"
+            className="size-11 rounded-xl text-muted-foreground opacity-100 transition-colors hover:bg-destructive/15 hover:text-destructive active:bg-destructive/20"
           >
-            <Trash2 />
+            <Trash2 className="size-4" />
           </Button>
         </div>
       </div>

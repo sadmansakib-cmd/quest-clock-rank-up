@@ -17,16 +17,14 @@ export function RanksDialog({ xp }: { xp: number }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="hud" size="sm" className="h-9 rounded-full">
+        <Button variant="hud" size="sm" className="h-10 rounded-full px-3.5">
           <Trophy className="text-accent" /> Ranks
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto rounded-2xl border-border bg-popover">
+      <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto rounded-2xl border-border bg-popover">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">Rank ladder</DialogTitle>
-          <DialogDescription>
-            30 ranks across 6 tiers. You have {xp} XP.
-          </DialogDescription>
+          <DialogDescription>30 ranks across 6 tiers. You have {xp} XP.</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
           {RANKS.map((r) => {
@@ -36,7 +34,9 @@ export function RanksDialog({ xp }: { xp: number }) {
                 key={r.index}
                 className={cn(
                   "flex flex-col items-center rounded-lg border p-3 text-center",
-                  r.index === currentIdx ? "border-primary bg-primary/10 shadow-glow" : "border-border",
+                  r.index === currentIdx
+                    ? "border-primary bg-primary/10 shadow-glow"
+                    : "border-border",
                 )}
               >
                 <RankBadge rank={r} size={64} locked={locked} />

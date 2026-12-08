@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "Timely — Level up your to-do list",
+  "short_name": "Timely",
+  "description": "Queue your tasks, earn XP by intensity, rank up through 30 tiers and get alarms on timers.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#070e23",
+  "theme_color": "#070e23",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

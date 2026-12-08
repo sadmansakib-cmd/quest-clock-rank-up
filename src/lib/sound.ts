@@ -18,6 +18,13 @@ export function unlockAudio() {
   getCtx();
 }
 
+/** Resume an existing suspended AudioContext (e.g. after returning from mobile background). */
+export function resumeAudio() {
+  if (ctx && ctx.state === "suspended") {
+    void ctx.resume();
+  }
+}
+
 function tone(
   c: AudioContext,
   freq: number,
@@ -50,7 +57,9 @@ export function playRankUp() {
   const c = getCtx();
   if (!c) return;
   const t = c.currentTime;
-  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, f, t + i * 0.11, 0.18, "square", 0.08));
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+    tone(c, f, t + i * 0.11, 0.18, "square", 0.08),
+  );
   [1046.5, 1318.5, 1568].forEach((f) => tone(c, f, t + 0.48, 1.1, "triangle", 0.1));
   tone(c, 261.6, t + 0.48, 1.1, "sawtooth", 0.05);
   for (let i = 0; i < 7; i++) tone(c, 2093 + i * 180, t + 0.6 + i * 0.06, 0.09, "sine", 0.05);

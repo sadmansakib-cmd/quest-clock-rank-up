@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ListChecks } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { resetPassword, signIn, signUp, updatePassword } from "@/lib/quest-store";
 
 type AuthMode = "in" | "up" | "reset";
@@ -22,6 +23,7 @@ export function AuthCard({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const { canInstall, promptInstall } = usePwaInstall();
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(() =>
     initialError ? { text: initialError, error: true } : null,
   );
@@ -77,13 +79,19 @@ export function AuthCard({
         : "Send reset link";
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-5 animate-fade-up">
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-6 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] animate-fade-up">
       <div className="mb-6 flex items-center gap-3">
-        <div className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-glow">
-          <ListChecks className="size-5" />
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card p-1 ring-1 ring-border shadow-panel">
+          <img
+            src="/logo.png"
+            alt="Timely logo"
+            width={40}
+            height={40}
+            className="size-10 object-contain"
+          />
         </div>
         <div>
-          <h1 className="font-display text-xl font-bold">Questlog</h1>
+          <h1 className="font-display text-xl font-bold">Timely</h1>
           <p className="text-xs text-muted-foreground">{subtitle}</p>
         </div>
       </div>
@@ -94,6 +102,10 @@ export function AuthCard({
             <Input
               id="email"
               type="email"
+              autoComplete="email"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -107,6 +119,7 @@ export function AuthCard({
             <Input
               id="password"
               type="password"
+              autoComplete={recoveryMode || mode === "up" ? "new-password" : "current-password"}
               required
               minLength={6}
               value={password}
@@ -123,13 +136,24 @@ export function AuthCard({
         <Button type="submit" variant="hero" size="lg" className="h-11 w-full" disabled={busy}>
           {buttonLabel}
         </Button>
+        {canInstall && (
+          <Button
+            type="button"
+            variant="hud"
+            size="lg"
+            className="h-11 w-full"
+            onClick={() => void promptInstall()}
+          >
+            <Download className="size-4" /> Install Timely app
+          </Button>
+        )}
         {!recoveryMode && (
-          <div className="flex flex-col gap-1.5 pt-1">
+          <div className="flex flex-col gap-1 pt-1">
             {mode === "in" && (
               <button
                 type="button"
                 onClick={() => switchMode("reset")}
-                className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl px-3 py-2.5 text-center text-xs text-muted-foreground transition-colors hover:text-foreground"
               >
                 Forgot password?
               </button>
@@ -137,13 +161,13 @@ export function AuthCard({
             <button
               type="button"
               onClick={() => switchMode(mode === "in" ? "up" : "in")}
-              className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl px-3 py-2.5 text-center text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
               {mode === "in" ? "New here? Create an account" : "Already have an account? Sign in"}
             </button>
           </div>
         )}
       </form>
-    </div>
+    </main>
   );
 }

@@ -67,4 +67,21 @@ describe("AuthCard", () => {
       expect(onRecovered).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("renders Timely branding, main landmark, autoComplete, and 44px secondary actions", () => {
+    render(<AuthCard />);
+
+    expect(screen.getByRole("main")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Timely" })).toBeInTheDocument();
+    expect(screen.getByAltText("Timely logo")).toHaveAttribute("src", "/logo.png");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "email");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "current-password");
+    expect(screen.getByRole("button", { name: "Forgot password?" })).toHaveClass("min-h-11");
+    expect(screen.getByRole("button", { name: "New here? Create an account" })).toHaveClass(
+      "min-h-11",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "New here? Create an account" }));
+    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "new-password");
+  });
 });

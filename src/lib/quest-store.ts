@@ -438,8 +438,22 @@ export async function updatePassword(password: string) {
 export function useNow(intervalMs = 1000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(id);
+    const syncNow = () => setNow(Date.now());
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        syncNow();
+      }
+    };
+    const id = window.setInterval(syncNow, intervalMs);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", syncNow);
+    window.addEventListener("pageshow", syncNow);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", syncNow);
+      window.removeEventListener("pageshow", syncNow);
+    };
   }, [intervalMs]);
   return now;
 }

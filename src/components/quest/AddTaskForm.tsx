@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { INTENSITY_LEVELS, type Intensity } from "@/lib/game";
 import type { NewTaskInput } from "@/lib/quest-store";
+import { requestNotificationPermission } from "@/lib/notifications";
 import { unlockAudio } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { TAG_DOT } from "./IntensityPips";
@@ -37,8 +38,8 @@ export function AddTaskForm({ onAdd, onDone, defaultDate = "" }: Props) {
     e.preventDefault();
     if (!title.trim()) return;
     unlockAudio();
-    if ((timer > 0 || time) && "Notification" in window && Notification.permission === "default") {
-      void Notification.requestPermission();
+    if (timer > 0 || time) {
+      void requestNotificationPermission();
     }
     onAdd({
       title,
@@ -69,18 +70,30 @@ export function AddTaskForm({ onAdd, onDone, defaultDate = "" }: Props) {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor="date" className="flex items-center gap-1.5">
             <Calendar className="size-3.5" /> Date
           </Label>
-          <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
+          <Input
+            id="date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className={cn(field, "w-full min-w-0")}
+          />
         </div>
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor="time" className="flex items-center gap-1.5">
             <Clock className="size-3.5" /> Time
           </Label>
-          <Input id="time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} />
+          <Input
+            id="time"
+            type="time"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            className={cn(field, "w-full min-w-0")}
+          />
         </div>
       </div>
 
@@ -122,7 +135,7 @@ export function AddTaskForm({ onAdd, onDone, defaultDate = "" }: Props) {
               key={m}
               onClick={() => setTimer(m)}
               className={cn(
-                "rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors",
+                "min-h-10 rounded-lg border px-3 py-2 text-xs font-medium tabular-nums transition-colors",
                 timer === m
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-input bg-surface text-muted-foreground hover:border-primary/50",
@@ -138,13 +151,19 @@ export function AddTaskForm({ onAdd, onDone, defaultDate = "" }: Props) {
             value={TIMER_PRESETS.includes(timer) ? "" : timer}
             onChange={(e) => setTimer(Math.max(0, Math.min(600, Number(e.target.value) || 0)))}
             placeholder="min"
-            className="h-8 w-20 rounded-lg bg-surface text-xs"
+            className="h-10 w-24 rounded-lg bg-surface text-base md:text-sm"
             aria-label="Custom timer minutes"
           />
         </div>
       </div>
 
-      <Button type="submit" variant="hero" size="lg" className="mt-2 h-11 w-full" disabled={!title.trim()}>
+      <Button
+        type="submit"
+        variant="hero"
+        size="lg"
+        className="mt-2 h-11 w-full"
+        disabled={!title.trim()}
+      >
         Confirm
       </Button>
     </form>

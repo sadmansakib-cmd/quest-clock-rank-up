@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { addDays, format, isToday, isTomorrow, startOfDay } from "date-fns";
-import { Download, Plus } from "lucide-react";
+import { Download, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +25,12 @@ import { showNotification } from "@/lib/notifications";
 import { useAuthUser, useNow, useQuestStore, type Task } from "@/lib/quest-store";
 import { playComplete, playRankUp, resumeAudio, startAlarm } from "@/lib/sound";
 import { cn } from "@/lib/utils";
+
+const AiAssistantDialog = lazy(() =>
+  import("@/components/quest/AiAssistantDialog").then((m) => ({
+    default: m.AiAssistantDialog,
+  })),
+);
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -86,6 +92,7 @@ function QuestApp({
   const [alarm, setAlarm] = useState<{ task: Task; kind: "timer" | "scheduled" } | null>(null);
   const alarmTask = alarm?.task ?? null;
   const [addOpen, setAddOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [day, setDay] = useState<string>("all");
   const { canInstall, promptInstall } = usePwaInstall();
   const stopAlarmRef = useRef<(() => void) | null>(null);
@@ -311,14 +318,21 @@ function QuestApp({
         </div>
       </div>
 
-      <Button
-        variant="hero"
-        size="lg"
-        className="mt-4 h-11 w-full animate-fade-up [animation-delay:280ms]"
-        onClick={() => setAddOpen(true)}
-      >
-        <Plus /> Create new task
-      </Button>
+      <div className="mt-4 flex gap-2 animate-fade-up [animation-delay:280ms]">
+        <Button variant="hero" size="lg" className="h-11 flex-1" onClick={() => setAddOpen(true)}>
+          <Plus /> Create new task
+        </Button>
+        <Button
+          type="button"
+          variant="hud"
+          size="lg"
+          className="h-11 shrink-0 rounded-xl px-4"
+          onClick={() => setAiOpen(true)}
+          aria-label="Open Timely AI"
+        >
+          <Sparkles className="text-accent" /> AI
+        </Button>
+      </div>
 
       <main className="mt-6 space-y-6">
         <section key={day}>
@@ -399,6 +413,19 @@ function QuestApp({
         </DialogContent>
       </Dialog>
 
+      {aiOpen && (
+        <Suspense fallback={null}>
+          <AiAssistantDialog
+            open={aiOpen}
+            onOpenChange={setAiOpen}
+            tasks={store.tasks}
+            onAddTask={store.addTask}
+            onToggleTask={handleToggle}
+            onStartTimer={store.startTimer}
+            onDeleteTask={store.deleteTask}
+          />
+        </Suspense>
+      )}
       {rankUp && <RankUpModal rank={rankUp} onClose={() => setRankUp(null)} />}
       {alarmTask && (
         <AlarmOverlay

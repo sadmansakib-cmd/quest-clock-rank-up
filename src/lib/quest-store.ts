@@ -618,8 +618,8 @@ export function useQuestStore(userId: string | null) {
   );
 
   const addTask = useCallback(
-    (input: NewTaskInput) => {
-      if (!userId) return;
+    (input: NewTaskInput): Task | null => {
+      if (!userId) return null;
       const now = Date.now();
       const intensity = clampIntensity(input.intensity);
       const task: Task = {
@@ -640,6 +640,7 @@ export function useQuestStore(userId: string | null) {
       const s = ref.current;
       commit({ ...s, tasks: [...s.tasks, task] });
       enqueueAndFlush([{ kind: "insert_task", task, createdAtIso: iso(now)! }]);
+      return task;
     },
     [commit, enqueueAndFlush, userId],
   );

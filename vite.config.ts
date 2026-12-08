@@ -19,6 +19,19 @@ const nitroConfig = {
   scheduledTasks: {
     "0 */12 * * *": ["supabase:keepalive"],
   },
+  cloudflare: {
+    nodeCompat: true,
+    deployConfig: true,
+    wrangler: {
+      name: "quest-clock-rank-up",
+      ai: { binding: "AI" },
+      observability: {
+        enabled: true,
+        logs: { enabled: true, head_sampling_rate: 1 },
+        traces: { enabled: true, head_sampling_rate: 0.01 },
+      },
+    },
+  },
 } as Exclude<LovableViteTanstackOptions["nitro"], undefined>;
 
 export default defineConfig({

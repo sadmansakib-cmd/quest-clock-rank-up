@@ -24,7 +24,7 @@ if (!process.argv.includes("build") && existsSync(".dev.vars")) {
   }
 }
 
-process.env["NITRO_PRESET"] = process.env["NITRO_PRESET"] || "cloudflare-pages";
+process.env["NITRO_PRESET"] = process.env["NITRO_PRESET"] || "cloudflare-module";
 
 const nitroConfig = {
   experimental: { tasks: true },

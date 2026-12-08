@@ -356,7 +356,7 @@ function parseDateAndTime(
   const hasAmHint = /(am|a\.m\.|সকাল|ভোর)/i.test(text);
 
   const timeColon = text.match(/\b(\d{1,2}):(\d{2})\s*(am|pm)?\b/i);
-  const timeBangla = text.match(/(\d{1,2})(?::(\d{2}))?\s*(?:টায়|টায়|টা|টার\s*সময়|টার\s*সময়)/);
+  const timeBangla = text.match(/(\d{1,2})(?::(\d{2}))?\s*(?:টার\s*সময়|টার\s*সময়|টার|টায়|টায়|টা)/);
   const timeWord = text.match(/\b(\d{1,2})\s*(am|pm)\b/i);
 
   const m = timeColon ?? timeBangla ?? timeWord;
@@ -403,9 +403,10 @@ function extractTimerMinutes(rawText: string): number | null {
 function extractCleanTitle(rawText: string): string {
   const stripped = normalizeDigits(rawText)
     .replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/g, " ")
+    // Match Bangla time expressions (e.g. "12:00 টায়") BEFORE bare HH:mm so "টায়" is never stranded.
+    .replace(/\d{1,2}(?::\d{2})?\s*(?:টার\s*সময়|টার\s*সময়|টার|টায়|টায়|টা)/g, " ")
     .replace(/\b\d{1,2}:\d{2}\s*(?:am|pm)?\b/gi, " ")
     .replace(/\b\d{1,2}\s*(?:am|pm)\b/gi, " ")
-    .replace(/\d{1,2}(?::\d{2})?\s*(?:টায়|টায়|টা|টার\s*সময়|টার\s*সময়)/g, " ")
     .replace(/(?:আগামী\s*)?\d{1,2}\s*(?:তারিখ|তারিখে)/g, " ")
     .replace(/\d{1,3}\s*(?:min(?:ute)?s?|মিনিট)\s*(?:timer|টাইমার|পর|পরে)?/gi, " ")
     .replace(
@@ -420,7 +421,7 @@ function extractCleanTitle(rawText: string): string {
       /(অ্যাসাইন\s*করে\s*দাও|অ্যাসাইন\s*করো|অ্যাসাইন|এসাইন|assign\s*kore\s*dao|assign|add\s*task|create\s*task|করে\s*দাও|সেট\s*করো|দিয়ে\s*রাখলাম|দিয়ে\s*দাও|আছে|একটা|একটি|টাইম|সময়|সময়|এই\s*কয়টায়|কয়টায়|বলে\s*দিলাম|ওখানে)/gi,
       " ",
     )
-    .replace(/[,।!?;:|]+/g, " ")
+    .replace(/[,।!?;:|—–]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 

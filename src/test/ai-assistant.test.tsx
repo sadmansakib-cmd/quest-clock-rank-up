@@ -52,7 +52,7 @@ describe("AI local parser (Bengali, Banglish & English)", () => {
     expect(action.type).toBe("create_task");
     if (action.type === "create_task") {
       expect(action.intensity).toBe(3);
-      expect(action.title).toContain("মিটিং");
+      expect(action.title).toBe("করিমের সাথে মিটিং");
       expect(action.scheduledAt).toBe("2026-12-08T06:00:00.000Z"); // 12:00 +06:00
     }
   });

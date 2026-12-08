@@ -4,8 +4,25 @@
 //     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type LovableViteTanstackOptions } from "@lovable.dev/vite-tanstack-config";
+
+// Load Wrangler's gitignored .dev.vars into server process.env during local `vite dev` (never during builds).
+if (!process.argv.includes("build") && existsSync(".dev.vars")) {
+  for (const line of readFileSync(".dev.vars", "utf8").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const val = trimmed
+      .slice(eq + 1)
+      .trim()
+      .replace(/^(['"])(.*)\1$/, "$2");
+    if (!process.env[key]) process.env[key] = val;
+  }
+}
 
 process.env["NITRO_PRESET"] = process.env["NITRO_PRESET"] || "cloudflare-pages";
 
